@@ -9,6 +9,7 @@
 // Optional:
 //   MAILCHIMP_INTEREST_NAME  group to tick, default "atares TechSpheres"
 //   ALLOWED_ORIGINS          comma-separated origins allowed to call this, default "*"
+//   MAILCHIMP_WHITEPAPER_EVENT  custom event sent for existing subscribers, default "whitepaper_requested"
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
@@ -19,6 +20,8 @@ const CONSENT_TEXT =
   'I agree that atares GmbH may send me newsletters (atares TechSpheres) by e-mail. I can revoke this consent at any time free of charge by clicking on the "Unsubscribe" link, which I can find in every newsletter issue.';
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const SALUTATIONS = ["Mr", "Ms", "Mx"];
+// Mailchimp custom event that starts the whitepaper journey for existing subscribers.
+const WHITEPAPER_EVENT = Deno.env.get("MAILCHIMP_WHITEPAPER_EVENT") ?? "whitepaper_requested";
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -112,6 +115,17 @@ async function subscribe(c: MC, r: Record<string, string>, tag: string) {
     member = await mc(c, "PATCH", path, { status: "pending" });
   }
   await mc(c, "POST", `${path}/tags`, { tags: [{ name: tag, status: "active" }] }).catch(() => {});
+
+  if (member.status === "subscribed") {
+    // Already a confirmed subscriber: Mailchimp's "signs up" trigger will not fire
+    // for them, and "tag added" only fires the first time. A custom event fires on
+    // every request, so the whitepaper journey (starting point: event
+    // WHITEPAPER_EVENT) sends them the email each time they ask for it.
+    await mc(c, "POST", `${path}/events`, {
+      name: WHITEPAPER_EVENT,
+      properties: { source: tag },
+    });
+  }
   return member.status === "subscribed" ? "subscribed" : "pending_confirmation";
 }
 

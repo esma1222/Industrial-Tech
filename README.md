@@ -32,6 +32,7 @@ Then open http://localhost:8000.
    - the group **"atares TechSpheres"** is ticked;
    - merge fields FNAME, LNAME, SALUTATION, UNTERNEHMEN, POSITION and SPRACHE are filled where the audience has them;
    - the contact is tagged **"Industrial Tech M&A 2026 Whitepaper"**.
+   - if the person is **already subscribed**, a Mailchimp custom event `whitepaper_requested` is sent on every request; a second journey (starting point: that event) emails them the whitepaper. New subscribers get it from the journey that starts when they confirm.
 4. The page shows "check your inbox"; the whitepaper is emailed by Mailchimp after confirmation. The lead is kept even if Mailchimp fails; `mailchimp_status` and `mailchimp_error` show what happened.
 
 ### Mailchimp secrets (required)
