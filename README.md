@@ -32,7 +32,8 @@ Then open http://localhost:8000.
    - the group **"atares TechSpheres"** is ticked;
    - merge fields FNAME, LNAME, SALUTATION, UNTERNEHMEN, POSITION and SPRACHE are filled where the audience has them;
    - the contact is tagged **"Industrial Tech M&A 2026 Whitepaper"**.
-   - if the person is **already subscribed**, a Mailchimp custom event `whitepaper_requested` is sent on every request; a second journey (starting point: that event) emails them the whitepaper. New subscribers get it from the journey that starts when they confirm.
+   - if the person is **already subscribed**, a Mailchimp custom event `whitepaper_requested` is sent on every request (time stored in `whitepaper_event_at`); a second journey (starting point: that event, re-entry allowed) emails them the whitepaper. New subscribers get it from the journey that starts when they confirm.
+   - existing subscribers who requested before the event existed can be sent it once: POST `{"resend_id": "<row id>"}` to the function (only rows with status `subscribed` and no `whitepaper_event_at`).
 4. The page shows "check your inbox"; the whitepaper is emailed by Mailchimp after confirmation. The lead is kept even if Mailchimp fails; `mailchimp_status` and `mailchimp_error` show what happened.
 
 ### Mailchimp secrets (required)

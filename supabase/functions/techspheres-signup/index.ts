@@ -89,7 +89,9 @@ async function loadAudienceMeta(c: MC) {
   return audienceMeta;
 }
 
-async function subscribe(c: MC, r: Record<string, string>, tag: string) {
+type SubscribeResult = { status: string; eventSent: boolean; eventError?: string };
+
+async function subscribe(c: MC, r: Record<string, string>, tag: string): Promise<SubscribeResult> {
   const meta = await loadAudienceMeta(c);
   const hash = encodeHex(await crypto.subtle.digest("MD5", new TextEncoder().encode(r.email.toLowerCase())));
   const candidates: Record<string, string> = {
@@ -121,12 +123,25 @@ async function subscribe(c: MC, r: Record<string, string>, tag: string) {
     // for them, and "tag added" only fires the first time. A custom event fires on
     // every request, so the whitepaper journey (starting point: event
     // WHITEPAPER_EVENT) sends them the email each time they ask for it.
-    await mc(c, "POST", `${path}/events`, {
-      name: WHITEPAPER_EVENT,
-      properties: { source: tag },
-    });
+    try {
+      await sendWhitepaperEvent(c, r.email, tag);
+      return { status: "subscribed", eventSent: true };
+    } catch (e) {
+      // Keep "subscribed" so the one-time resend can retry this row later.
+      const eventError = String(e).slice(0, 1000);
+      console.error(eventError);
+      return { status: "subscribed", eventSent: false, eventError };
+    }
   }
-  return member.status === "subscribed" ? "subscribed" : "pending_confirmation";
+  return { status: "pending_confirmation", eventSent: false };
+}
+
+async function sendWhitepaperEvent(c: MC, email: string, source: string) {
+  const hash = encodeHex(await crypto.subtle.digest("MD5", new TextEncoder().encode(email.toLowerCase())));
+  await mc(c, "POST", `/lists/${c.list}/members/${hash}/events`, {
+    name: WHITEPAPER_EVENT,
+    properties: { source },
+  });
 }
 
 // ---- Handler ---------------------------------------------------------------
@@ -157,6 +172,29 @@ Deno.serve(async (req) => {
       language: row.language ?? "en", source: row.source,
     });
     return json(req, 200, { ok: true, status });
+  }
+
+  // Resend mode: send the whitepaper event once for an existing subscriber who
+  // requested the whitepaper before the event existed. Each row qualifies only
+  // while whitepaper_event_at is empty, and it is claimed before sending, so a
+  // row can never trigger more than one email this way.
+  if (p.resend_id) {
+    const { data: row } = await db.from("whitepaper_requests")
+      .update({ whitepaper_event_at: new Date().toISOString() })
+      .eq("id", String(p.resend_id)).eq("mailchimp_status", "subscribed").is("whitepaper_event_at", null)
+      .select("id, email, source").maybeSingle();
+    if (!row) return json(req, 404, { error: "not found" });
+    const c = mailchimp();
+    if (!c) return json(req, 503, { error: "mailchimp not configured" });
+    try {
+      await sendWhitepaperEvent(c, row.email, row.source);
+      return json(req, 200, { ok: true, status: "event_sent" });
+    } catch (e) {
+      const msg = String(e).slice(0, 1000);
+      console.error(msg);
+      await db.from("whitepaper_requests").update({ whitepaper_event_at: null, mailchimp_error: msg }).eq("id", row.id);
+      return json(req, 502, { error: "mailchimp" });
+    }
   }
 
   if (str(p.website, 200)) return json(req, 200, { ok: true, status: "pending_confirmation" }); // honeypot
@@ -199,12 +237,21 @@ async function pushToMailchimp(id: string, r: Record<string, string>) {
   const c = mailchimp();
   let status = "not_configured";
   let mcError: string | null = null;
+  let eventAt: string | null = null;
   if (c) {
-    try { status = await subscribe(c, r, r.source); }
-    catch (e) { status = "error"; mcError = String(e).slice(0, 1000); console.error(mcError); }
+    try {
+      const res = await subscribe(c, r, r.source);
+      status = res.status;
+      if (res.eventSent) eventAt = new Date().toISOString();
+      if (res.eventError) mcError = res.eventError;
+    } catch (e) { status = "error"; mcError = String(e).slice(0, 1000); console.error(mcError); }
   }
   await db.from("whitepaper_requests")
-    .update({ mailchimp_status: status, mailchimp_error: mcError, mailchimp_synced_at: c ? new Date().toISOString() : null })
+    .update({
+      mailchimp_status: status, mailchimp_error: mcError,
+      mailchimp_synced_at: c ? new Date().toISOString() : null,
+      whitepaper_event_at: eventAt,
+    })
     .eq("id", id);
   return status;
 }
