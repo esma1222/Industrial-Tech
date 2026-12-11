@@ -32,8 +32,8 @@ body.unlocked .lock-badge{display:none!important}
 .btn-outline-light:hover{background:rgba(255,255,255,.12);color:#fff}
 .btn-ts{background:linear-gradient(90deg,#20c9ae 0%,#5ccf8c 40%,#8fdc4a 70%,rgba(166,226,40,.35) 90%,rgba(166,226,40,0) 100%);color:#002336}
 .btn-ts:hover{filter:brightness(1.08);color:#002336}
-.btn-ts-solid{background:linear-gradient(90deg,#20c9ae 0%,#5ccf8c 30%,#8fdc4a 60%,#befc00 100%);color:#002336;font-weight:500}
-.btn-ts-solid:hover{filter:brightness(1.06);color:#002336}
+.btn-ts-solid{background:#befc00;color:#002336;font-weight:500}
+.btn-ts-solid:hover{background:#d4ff3d;color:#002336}
 .btn-ts-solid[disabled]{filter:saturate(.6)}
 .eyebrow{margin:0;font:400 13.5px/1.2 'Noto Sans',Arial,sans-serif;color:#2bafaa;letter-spacing:0}
 .eyebrow-dark{color:#00c3bf}
