@@ -71,7 +71,7 @@ header .btn{align-self:center}
   h1{font-size:40px!important}
   #top p[style*="font-size: 24px"]{font-size:19px!important}
   h2{font-size:30px!important}
-  .hero-bg>.ring:first-child{--x:62%!important;--y:84%!important;--w:440px!important}
+  .hero-bg>.ring:first-child{--x:100%!important;--y:72%!important;--w:560px!important}
   .stats-band{grid-template-columns:repeat(2,minmax(0,1fr))!important;padding:32px 20px!important;gap:28px 12px!important}
   .stat-num{font-size:40px!important}
   .form-card{padding:26px 20px 28px!important}
